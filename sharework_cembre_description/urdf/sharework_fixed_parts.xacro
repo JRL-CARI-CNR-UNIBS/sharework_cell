@@ -374,7 +374,7 @@
    <visual>
      <origin xyz="${0.5*floor_size_x-column_size_x-wall_distance} 0 ${-0.5*floor_size_z}" rpy="0 0 0" />
      <geometry>
-       <box size="${floor_size_x} ${floor_size_y} ${floor_size_z+0.8}" />
+       <box size="${floor_size_x} ${floor_size_y} ${floor_size_z}" />
      </geometry>
      <material name="White">
        <color rgba="1 1 1 0.1"/>

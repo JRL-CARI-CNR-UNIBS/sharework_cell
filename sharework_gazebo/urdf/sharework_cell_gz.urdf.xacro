@@ -16,6 +16,8 @@
   <xacro:arg name="net_effort_state"       default="false"/>
   <!-- Render the ZED, the two fixed RealSense and the wrist one in Gazebo. -->
   <xacro:arg name="sim_cameras"            default="true"/>
+  <!-- RadarDensePointCloud sensor at x = 4 m, 1.5 m high, looking at the cell. -->
+  <xacro:arg name="sim_radar"              default="true"/>
 
   <xacro:property name="tf_prefix" value="$(arg robot_tf_prefix)"/>
   <xacro:property name="initial_positions" value="${xacro.load_yaml('$(arg initial_positions_file)')}"/>
@@ -128,6 +130,11 @@
                                      pose="0 0.015 0 0 0 0"/>
     <xacro:sharework_sim_rgbd_camera name="wrist_depth" topic="wrist/gz_depth" link="wrist_link" optical_frame="wrist_depth_optical_frame"
                                      width="848" height="480" hfov="1.5184" rate="30" near="0.1" far="10.0"/>
+  </xacro:if>
+
+  <xacro:if value="$(arg sim_radar)">
+    <xacro:include filename="$(find sharework_gazebo)/urdf/sim_radar.xacro"/>
+    <xacro:sharework_sim_radar name="radar" parent="world" xyz="4 0 1.5" rpy="0 0 ${pi}"/>
   </xacro:if>
 
 </robot>

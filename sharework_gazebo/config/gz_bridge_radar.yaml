@@ -1,0 +1,8 @@
+# ros_gz_bridge: Gazebo -> ROS for the simulated radar (urdf/sim_radar.xacro).
+# The gpu_lidar hits go to radar_dense_pointcloud_sim/radar_sim_node, which
+# publishes the topics of Radar_DensePointCloud.
+- ros_topic_name: /radar/gz/points  # to radar_sim_node
+  gz_topic_name: /radar/points
+  ros_type_name: sensor_msgs/msg/PointCloud2
+  gz_type_name: gz.msgs.PointCloudPacked
+  direction: GZ_TO_ROS

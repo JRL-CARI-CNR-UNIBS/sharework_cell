@@ -61,6 +61,7 @@ def launch_setup(context):
 
     xacro_mappings = {
         "sim_cameras": LaunchConfiguration("sim_cameras").perform(context),
+        "sim_radar": LaunchConfiguration("sim_radar").perform(context),
         "gravity_compensation": LaunchConfiguration("gravity_compensation").perform(context),
         "net_effort_state": LaunchConfiguration("net_effort_state").perform(context),
         "simulation_controllers": os.path.join(share, "config", "gz_controllers.yaml"),
@@ -144,6 +145,44 @@ def launch_setup(context):
         condition=IfCondition(LaunchConfiguration("sim_cameras")),
     )
 
+    # Simulated RadarDensePointCloud: gpu_lidar hits -> radar frames and clouds.
+    # radar_dense_pointcloud_sim lives in the perception repository; it is
+    # looked up only when the radar is enabled.
+    radar = []
+    if is_true(context, "sim_radar"):
+        radar_share = get_package_share_directory("radar_dense_pointcloud_sim")
+        radar = [
+            Node(
+                package="ros_gz_bridge",
+                executable="parameter_bridge",
+                name="radar_gz_bridge",
+                output="screen",
+                parameters=[{"config_file": os.path.join(share, "config", "gz_bridge_radar.yaml")},
+                            use_sim_time],
+            ),
+            Node(
+                package="radar_dense_pointcloud_sim",
+                executable="radar_sim_node",
+                name="radar_sim_node",
+                output="screen",
+                parameters=[os.path.join(radar_share, "config", "radar_sim_node.yaml"),
+                            use_sim_time],
+                remappings=[("points", "/radar/gz/points")],
+            ),
+        ]
+
+    # Simulated humans (human_actor_sim), spawned once Gazebo is up.
+    humans = []
+    scenario = LaunchConfiguration("human_scenario").perform(context)
+    if scenario:
+        if not os.path.isabs(scenario):
+            scenario = os.path.join(share, "config", "human_scenarios", scenario)
+        humans = [IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(
+                get_package_share_directory("human_actor_sim"), "launch", "humans.launch.py")),
+            launch_arguments={"scenario_file": scenario}.items(),
+        )]
+
     def spawner(controllers, active=True, ros_args=()):
         return Node(
             package="controller_manager",
@@ -201,7 +240,7 @@ def launch_setup(context):
     )
 
     return [gazebo, robot_state_publisher, spawn, bridge, points_relay, wrist_adapter,
-            move_group, rviz] + spawners
+            move_group, rviz] + radar + humans + spawners
 
 
 def generate_launch_description():
@@ -220,6 +259,13 @@ def generate_launch_description():
                               description="Start MoveIt's move_group."),
         DeclareLaunchArgument("sim_cameras", default_value="true",
                               description="Render the ZED, the two fixed RealSense and the wrist one in Gazebo."),
+        DeclareLaunchArgument("sim_radar", default_value="true",
+                              description="Simulate the RadarDensePointCloud sensor at x = 4 m "
+                              "(needs radar_dense_pointcloud_sim)."),
+        DeclareLaunchArgument(
+            "human_scenario", default_value="",
+            description="Humans to simulate (human_actor_sim): a file in config/human_scenarios "
+            "(e.g. operator_at_table.yaml) or an absolute path; empty: none."),
         DeclareLaunchArgument(
             "gravity_compensation", default_value="true",
             description="Effort commands net of gravity, as the UR direct torque control."),
@@ -235,7 +281,7 @@ def generate_launch_description():
             "description_file",
             default_value=os.path.join(
                 get_package_share_directory("sharework_gazebo"), "urdf", "sharework_cell_gz.urdf.xacro"),
-            description="Robot description xacro. It gets the sim_cameras, gravity_compensation, "
+            description="Robot description xacro. It gets the sim_cameras, sim_radar, gravity_compensation, "
             "net_effort_state and simulation_controllers mappings."),
         DeclareLaunchArgument(
             "world",

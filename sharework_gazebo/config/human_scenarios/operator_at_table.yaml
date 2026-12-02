@@ -1,0 +1,24 @@
+# One operator works at the Sharework table (human_actor_sim format).
+# Cell: table x 0..0.6, y -1..1; operator side x > 0.6; wall at x = -0.98;
+# radar at x = 4, y = 0, z = 1.5 looking at the cell (-x).
+# The operator starts outside the radar field of view and enters after 4 s,
+# when the radar has learnt its static background.
+humans:
+  operator:
+    start: [3.5, -2.8, 3.1416]    # x y yaw [m, rad]
+    start_delay: 4.0              # [s]
+    loop: true
+    steps:
+      - walk: [1.0, -0.5, 3.1416] # in front of the table, facing it
+        speed: 1.0                # [m/s]
+      - idle: 6.0                 # [s] working
+        animation: talk_a
+      - walk: [1.0, 0.5, 3.1416]
+        speed: 0.6
+      - idle: 5.0
+        animation: stand
+      - walk: [3.5, 2.8]          # leaves the field of view
+        speed: 1.2
+      - idle: 3.0
+      - walk: [3.5, -2.8, 3.1416]
+        speed: 1.2

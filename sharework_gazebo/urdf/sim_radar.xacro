@@ -1,0 +1,93 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <!-- A RadarDensePointCloud sensor simulated with a gpu_lidar.
+       Links: <name>_link (x along the boresight, REP-103) on a stand that rests
+       on the floor, and frame_id (default radar_PointCloud), the frame of the
+       radar outputs: z along the boresight, y down, x = -r sin(azimuth).
+       Gazebo publishes the hits on the gz topic <topic>/points; the bridge
+       (config/gz_bridge_radar.yaml) brings them to /radar/gz/points and
+       radar_dense_pointcloud_sim/radar_sim_node turns them into radar frames.
+       The lidar oversamples the radar cells (samples per cell along azimuth and
+       elevation) and covers its field of view; it sees visuals, actors included.
+       xyz/rpy: pose of <name>_link in parent. -->
+  <xacro:macro name="sharework_sim_radar"
+               params="name:=radar parent:=world xyz:='4 0 1.5' rpy:='0 0 ${pi}'
+                       frame_id:=radar_PointCloud topic:=radar
+                       hfov:=${110*pi/180} vfov:=${100*pi/180} max_range:=5.0
+                       azimuth_bins:=44 elevation_bins:=40 oversampling:=4 rate:=10">
+    <link name="${name}_link">
+      <visual>
+        <geometry><box size="0.04 0.14 0.14"/></geometry>
+        <material name="RadarWhite"><color rgba="0.9 0.9 0.9 1"/></material>
+      </visual>
+      <inertial>
+        <mass value="1.0"/>
+        <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01"/>
+      </inertial>
+    </link>
+    <joint name="${name}_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${name}_link"/>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+    </joint>
+
+    <!-- Stand behind the sensor, down to the floor (visual only: no collision). -->
+    <xacro:property name="stand_height" value="${float(xyz.split()[2])}"/>
+    <link name="${name}_stand">
+      <visual>
+        <origin xyz="0 0 ${-0.5*stand_height}"/>
+        <geometry><cylinder radius="0.025" length="${stand_height}"/></geometry>
+        <material name="RadarStandGrey"><color rgba="0.3 0.3 0.3 1"/></material>
+      </visual>
+      <inertial>
+        <mass value="1.0"/>
+        <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01"/>
+      </inertial>
+    </link>
+    <joint name="${name}_stand_joint" type="fixed">
+      <parent link="${name}_link"/>
+      <child link="${name}_stand"/>
+      <origin xyz="-0.06 0 0"/>
+    </joint>
+
+    <link name="${frame_id}"/>
+    <joint name="${name}_frame_joint" type="fixed">
+      <parent link="${name}_link"/>
+      <child link="${frame_id}"/>
+      <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+    </joint>
+
+    <gazebo reference="${name}_link">
+      <sensor name="${name}_rays" type="gpu_lidar">
+        <topic>${topic}</topic>
+        <gz_frame_id>${name}_link</gz_frame_id>
+        <update_rate>${rate}</update_rate>
+        <always_on>true</always_on>
+        <visualize>false</visualize>
+        <lidar>
+          <scan>
+            <horizontal>
+              <samples>${azimuth_bins*oversampling}</samples>
+              <resolution>1</resolution>
+              <min_angle>${-0.5*hfov}</min_angle>
+              <max_angle>${0.5*hfov}</max_angle>
+            </horizontal>
+            <vertical>
+              <samples>${elevation_bins*oversampling}</samples>
+              <resolution>1</resolution>
+              <min_angle>${-0.5*vfov}</min_angle>
+              <max_angle>${0.5*vfov}</max_angle>
+            </vertical>
+          </scan>
+          <range>
+            <min>0.1</min>
+            <max>${max_range}</max>
+            <resolution>0.01</resolution>
+          </range>
+        </lidar>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+
+</robot>
